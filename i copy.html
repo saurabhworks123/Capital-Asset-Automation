@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Capital Assets Automation</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://fonts.googleapis.com/css?family=Inter:400,600,700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet" />
+
+    <!-- Tabulator -->
+    <link href="https://unpkg.com/tabulator-tables@6.2.0/dist/css/tabulator.min.css" rel="stylesheet">
+    <script src="https://unpkg.com/tabulator-tables@6.2.0/dist/js/tabulator.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+  </head>
+  <body>
+
+    <!-- Loader (uncomment if needed) -->
+    <div id="loader" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); color:white; font-size:1.2rem; justify-content:center; align-items:center; z-index:9999;">
+      <div style="text-align:center;">
+        <div class="spinner" style="border:6px solid #f3f3f3; border-top:6px solid #1976d2; border-radius:50%; width:50px; height:50px; animation:spin 1s linear infinite; margin:0 auto 10px;"></div>
+        <p>Processing... Please wait</p>
+      </div>
+    </div>
+    <!-- <div class="main">
+      <div class="topbar">
+        <div class="brand">Capital Assets</div>
+        <div class="actions" id="topbar-actions">
+            <button id="show-result-btn" style="display:none;" class="primary-btn" onclick="showResultUI()">Show Result</button>
+        </div>
+      </div>
+      <div class="content" id="main-content"> -->
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="sidebar-logo-band">
+        <i class="material-icons">assessment</i>
+        <span>HCLLP</span>
+      </div>
+      <button onclick="showClients()"><i class="material-icons">groups</i>Capital Assets</button>
+    </div>
+
+    <!-- Main -->
+    <div class="main">
+      <div class="topbar">
+        <div class="brand">Capital Assets</div>
+        <div class="actions" id="topbar-actions"></div>
+      </div>
+      <div class="content" id="main-content">
+        <div class="card-grid" id="client-grid"></div>
+      </div>
+    </div>
+
+    <!-- Add Client Modal -->
+    <div class="modal" id="client-modal">
+      <div class="modal-content">
+        <span class="close-modal" onclick="closeModal('client-modal')">&times;</span>
+        <h2 style="margin-top: 0; color: #232543; letter-spacing: 1px; font-size: 1.5em; font-weight: 700;">
+          Add Client
+        </h2>
+        <label>Client Name<span style="color: red">*</span></label>
+        <input type="text" id="client-name" class="input-text" style="width: 100%; padding: 6px" />
+        <label>Firm Name <small style="color: #777">(optional)</small></label>
+        <input type="text" id="tenant-name" class="input-text" style="width: 100%; padding: 6px" />
+        <div style="display: flex; gap: 10px">
+          <button class="primary-btn" onclick="addClient()" style="width: 100%; margin: 0">Create</button>
+          <button class="btn-add-client" style="background: #6c757d; width: 100%; margin: 0" onclick="closeModal('client-modal')">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add Year Modal -->
+    <div class="modal" id="year-modal">
+      <div class="modal-content">
+        <span class="close-modal" onclick="closeModal('year-modal')">&times;</span>
+        <h2 style="margin-bottom: 16px; color: #1f2c56; font-size: 1.5em; font-weight: 600;">Add Audit Year</h2>
+        <p style="font-size: 0.95em; color: #555; margin-bottom: 20px;">
+          <strong>Date Format:</strong> YYYY (e.g. 2023), MM-DD-YYYY (e.g. 12-31-2023)<br>
+          <em style="color: #c00;">NOTE:</em> No <code>/</code> allowed.
+        </p>
+        <input type="text" id="year-value" class="input-text" placeholder="Enter new audit year" />
+        <div style="display: flex; gap: 10px">
+          <button class="primary-btn" style="width: 100%; margin: 0" onclick="addYear()">Create</button>
+          <button class="btn-add-client" style="background: #6c757d; width: 100%; margin: 0" onclick="closeModal('year-modal')">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- === CLIENT-LEVEL LISTINGS UI (Add Asset) === -->
+    <!-- <div id="listings-ui" class="listings-drawer" style="display:none; padding:1px; max-width:100%; box-sizing:border-box;"> -->
+    <div id="listings-ui" class="listings-drawer" style="display:none;">
+
+      <!-- Header -->
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; padding:2px 20px; background:#1976d2; color:white; min-height:56px;">
+        <h3 style="margin:0; font-size:1.2rem; font-weight:600; line-height:1.2;">
+          CA Listings — Upload & Process
+        </h3>
+        <button class="close-btn" onclick="hideListingsUI()" style="background:#f0f0f0; border:none; font-size:1.5rem; cursor:pointer; color:#999; width:30px; height:30px; display:flex; align-items:center; justify-content:center; border-radius:50%; transition:0.1s;">
+          ×
+        </button>
+      </div>
+
+      <div class="container">
+        <!-- <div class="form-group">
+          <label>Upload the Asset Files</label>
+          <input id="files" type="file" accept=".xlsx,.xls" class="full-width-input" onchange="handleFileSelect(event)" />
+        </div> -->
+
+        <div class="form-group">
+          <label style="font-size: 0.6rem;">Upload Asset Files (Excel or PDF)</label>
+          <input id="files" type="file" accept=".xlsx,.xls,.pdf" multiple class="full-width-input" onchange="handleMultipleFileSelect(event)" />
+          <small style="color:#666; display:block; margin-top:4px; font-size: 0.6rem;">
+            You can upload multiple Excel and/or PDF files.
+          </small>
+          <!-- Required Columns Note -->
+  <small style="color:#d32f2f; display:block; margin-top:6px; font-weight:600; font-size: 0.6rem;">
+    Note: Uploaded data must contain the following columns:
+    Cost, Life, Date, Item, Asset_Status, BEGIN_ACCUMULATED, DEPRECIATION_CY
+  </small>
+        </div>
+
+        <div id="sheetsToIgnoreSection" class="form-group">
+          <label style="font-size: 0.6rem;">Sheets to Ignore</label>
+          <div id="sheetDropdownWrapper" style="position:relative; width:100%;">
+            <div id="sheetDropdownTrigger" class="custom-dropdown-trigger" style="position:relative;">
+              <input type="text" readonly placeholder="Click to select sheets to ignore..."
+                     style="width:97%; padding:5px 10px 5px 6px; border:1px solid #ccc; border-radius:8px; background:white; cursor:pointer; font-size:0.6rem;"
+                     onclick="toggleSheetDropdown()" />
+              <i class="material-icons" style="position:absolute; right:12px; top:50%; transform:translateY(-50%); color:#666; pointer-events:none; font-size:20px;">expand_more</i>
+            </div>
+
+            <div id="sheetDropdownMenu" class="custom-dropdown-menu"
+                 style="display:none; position:absolute; top:100%; left:0; right:0; z-index:1000; margin-top:6px; border:1px solid #ddd; border-radius:8px; background:white; box-shadow:0 6px 16px rgba(0,0,0,0.12); overflow:hidden;">
+              <div style="max-height:220px; overflow-y:auto; padding:8px 0;"></div>
+              <div style="display:flex; justify-content:center; padding:10px; background:#f8f9fa; border-top:1px solid #eee;">
+                <button id="processFromDropdownBtn"
+                        style="flex:1; padding:10px; background:#232543; color:white; border:none; border-radius:6px; font-size:0.9rem; font-weight:600;"
+                        onclick="processFromDropdown()">Process & Close</button>
+              </div>
+            </div>
+
+            <small style="color:#666; display:block; margin-top:8px; font-size:0.85rem;">
+              <span id="selectedSheetsCount">0</span> of <span id="totalSheetsCount">0</span> sheets selected
+            </small>
+          </div>
+        </div>
+
+        <div style="margin-bottom:17px;">
+          <button id="processBtnInline" class="listing-action-btn btn-process-full" onclick="processAndSaveInline()">Process</button>
+        </div>
+
+        <!-- <div class="listing-action-bar" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:-6px;">
+          <button id="addRowBtn_global" class="listing-action-btn" onclick="addRowInline()">Add</button>
+          <button id="saveBtn_global" class="listing-action-btn" onclick="saveFinalInline()">Save</button>
+          <button id="deleteRowBtn_global" class="listing-action-btn btn-danger" onclick="deleteSelectedRowsInline()">Delete</button>
+        </div> -->
+
+        <div id="previewContainer" style="min-height:300px; border:1px solid #e0e0e0; border-radius:8px; overflow:hidden; background:#fafafa;">
+  <p style="color:#777; text-align:center; padding:40px 20px; margin:0; font-style:italic;">
+    Results will appear here after processing or loading final.xlsx.
+  </p>
+</div>
+      </div>
+    </div>
+
+<!-- === YEAR-LEVEL LISTINGS UI (Manage Listings per Year) === -->
+<div id="year-listings-ui" class="listings-drawer" style="display:none;">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; padding:2px 20px; background:#1976d2; color:white; min-height:56px;">
+    <h3 style="margin:0; font-size:1.2rem; font-weight:600; line-height:1.2;">
+      Manage Listings – <span id="year-listings-title">Year</span>
+    </h3>
+    <button class="close-btn" onclick="hideYearListingsDrawer()" style="background:#f0f0f0; border:none; font-size:1.5rem; cursor:pointer; color:#999; width:30px; height:30px; display:flex; align-items:center; justify-content:center; border-radius:50%; transition:0.1s;">
+      ×
+    </button>
+  </div>
+
+  <div class="container">
+
+    <div id="stepAddNew" class="form-group" style="margin-bottom:20px;font-size: 0.6rem">
+      <label>Do you want to add a new listing?</label>
+      <div style="display:flex; gap:12px;font-size: 0.6rem">
+        <button class="listing-action-btn" onclick="onAddNewYes()">Yes</button>
+        <button class="listing-action-btn btn-no" onclick="onAddNewNo()">No</button>
+      </div>
+    </div>
+
+    <div id="stepMoreThan10" class="form-group" style="display:none; margin-bottom:20px;font-size: 0.6rem">
+      <label>Are the new listings more than 10?</label>
+      <div style="display:flex; gap:12px;font-size: 0.6rem">
+        <button class="listing-action-btn" onclick="showUploadFlow()">Yes</button>
+        <button class="listing-action-btn btn-danger" onclick="showManualFlow()">No</button>
+      </div>
+    </div>
+
+    <div id="uploadFlow" style="display:none;">
+
+      <div class="form-group">
+        <label style="font-size: 0.6rem;">Upload Asset Files (Excel or PDF)</label>
+        <input id="yearFiles" type="file" accept=".xlsx,.xls,.pdf" multiple class="full-width-input" onchange="handleYearFileSelect(event)" />
+        <small style="color:#666; display:block; margin-top:4px; font-size: 0.6rem;">
+          You can upload multiple Excel and/or PDF files.
+        </small>
+                  <!-- Required Columns Note -->
+  <small style="color:#d32f2f; display:block; margin-top:6px; font-weight:600; font-size: 0.6rem;">
+    Note: Uploaded data must contain the following columns:
+    Cost, Life, Date, Item, Asset_Status, BEGIN_ACCUMULATED, DEPRECIATION_CY
+  </small>
+      </div>
+
+      <div id="yearSheetsToIgnoreSection" class="form-group">
+        <label style="font-size: 0.6rem;">Sheets to Ignore</label>
+        <div id="yearSheetDropdownWrapper" style="position:relative; width:100%;">
+          <div id="yearSheetDropdownTrigger" class="custom-dropdown-trigger" style="position:relative;">
+            <input type="text" readonly placeholder="Click to select sheets to ignore..."
+                   style="width:97%; padding:5px 10px 5px 6px; border:1px solid #ccc; border-radius:8px; background:white; cursor:pointer; font-size:0.6rem;"
+                   onclick="toggleYearSheetDropdown()" />
+            <i class="material-icons" style="position:absolute; right:12px; top:50%; transform:translateY(-50%); color:#666; pointer-events:none; font-size:20px;">expand_more</i>
+          </div>
+
+          <div id="yearSheetDropdownMenu" class="custom-dropdown-menu"
+               style="display:none; position:absolute; top:100%; left:0; right:0; z-index:1000; margin-top:6px; border:1px solid #ddd; border-radius:8px; background:white; box-shadow:0 6px 16px rgba(0,0,0,0.12); overflow:hidden;">
+            <div style="max-height:220px; overflow-y:auto; padding:8px 0;"></div>
+            <div style="display:flex; justify-content:center; padding:10px; background:#f8f9fa; border-top:1px solid #eee;">
+              <button id="yearProcessFromDropdownBtn"
+                      style="flex:1; padding:10px; background:#232543; color:white; border:none; border-radius:6px; font-size:0.9rem; font-weight:600;"
+                      onclick="processYearFromDropdown()">Process & Close</button>
+            </div>
+          </div>
+
+          <small style="color:#666; display:block; margin-top:8px; font-size:0.85rem;">
+            <span id="yearSelectedSheetsCount">0</span> of <span id="yearTotalSheetsCount">0</span> sheets selected
+          </small>
+        </div>
+      </div>
+      <div style="margin-bottom:17px;">
+        <button id="yearProcessBtnInline" class="listing-action-btn btn-process-full" onclick="processAndSaveYearInline()">Process</button>
+      </div>
+    </div>
+    
+    <div class="tab-nav" style="display:flex; border-bottom: 1px solid #1565c0; margin-bottom: 10px;">
+      <button id="assetTabBtn" class="tab-link active" style="padding: 10px 15px; border: none; background: #1565c0; cursor: pointer; font-weight: 500;font-size: 0.6rem" onclick="showYearTab(event, 'assetListingTab')">Asset Listings</button>
+      <button id="disposedTabBtn" class="tab-link" style="padding: 10px 15px; border: none; background: transparent; cursor: pointer; font-weight: 500;font-size: 0.6rem" onclick="showYearTab(event, 'disposedListingTab')">Disposed Listings</button>
+    </div>
+
+    <div id="assetListingTab" class="tab-content" style="display: block;">
+      <!-- ACTION BUTTONS - NOW ALWAYS VISIBLE -->
+  <div class="listing-action-bar" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+    <button class="listing-action-btn btn-add" onclick="addYearRowInline()">Add</button>
+    <button class="listing-action-btn btn-save" onclick="saveYearFinalInline()">Save</button>
+    <button class="listing-action-btn btn-danger" onclick="disposeYearSelectedRowsInline()">Dispose</button>
+  </div>
+      <!-- <div id="manualFlow" class="listing-action-bar" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+        <button id="yearAddRowBtn_global" class="listing-action-btn btn-add" onclick="addYearRowInline()">Add</button>
+        <button id="yearSaveBtn_global" class="listing-action-btn btn-save" onclick="saveYearFinalInline()">Save</button>
+        <button id="yearDisposeRowBtn_global" class="listing-action-btn btn-danger" onclick="disposeYearSelectedRowsInline()">Dispose</button>
+      </div> -->
+
+      <div id="yearPreviewContainer" style="min-height:300px; border:1px solid #e0e0e0; border-radius:8px; overflow:hidden; background:#fafafa;">
+        <p style="color:#777; text-align:center; padding:40px 20px; margin:0; font-style:italic;">
+          Loading Asset Listings...
+        </p>
+      </div>
+    </div>
+
+    <div id="disposedListingTab" class="tab-content" style="display: none;">
+      <div id="disposedPreviewContainer" style="min-height:300px; border:1px solid #e0e0e0; border-radius:8px; overflow:hidden; background:#fafafa;">
+        <p style="color:#777; text-align:center; padding:40px 20px; margin:0; font-style:italic;">
+          Loading Disposed Assets...
+        </p>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+    <!-- Scripts -->
+    <script src="/static/js/init.js"></script>
+    <script src="/static/js/clientModal.js"></script>
+    <script src="/static/js/yearModal.js"></script>
+    <script src="/static/js/clientYears.js"></script>
+    <script src="/static/js/workflow.js"></script>
+    <script src="/static/js/listingsUI.js"></script>
+    <script src="/static/js/yearListingsUI.js"></script>
+    <script src="/static/js/metaPreview.js"></script>
+    <script src="/static/js/meta.js"></script>
+    <script src="/static/js/glUpload.js"></script>
+    <script src="/static/js/uploadStatus.js"></script>
+    <script src="/static/js/tbUpload.js"></script>
+    <script src="/static/js/saved_file_preview.js"></script>
+    <script src="/static/js/step6.js"></script>
+    <script src="/static/js/step7.js"></script>
+    <script >async function loadExistingMeta() {
+  console.log("Loading existing meta.json...");
+  try {
+    const res = await fetch(`/preview/meta/${currentClientId}/${currentYear}`);
+    if (res.ok) {
+      const data = await res.json();
+      console.log("Loaded existing meta.json:", data);
+      if (data.exists) {
+        if (data.client_name) {
+          document.getElementById("metaClientName").value = data.client_name;
+        }
+        if (data.fiscal_end_date) {
+          document.getElementById("metaFiscalYear").value = data.fiscal_end_date;
+        }
+        if (data.plan_type) {
+          const radio = document.querySelector(`input[name="planType"][value="${data.plan_type}"]`);
+          if (radio) radio.checked = true;
+        }
+        if (data.gl_codes && Array.isArray(data.gl_codes)) {
+          const container = document.getElementById("glCodesContainer");
+          data.gl_codes.forEach(code => addGlCode(code, container));
+        }
+        return; // ✅ stop here if meta.json loaded
+      }
+    }
+  } catch (err) {
+    console.warn("No meta.json found, using fallback:", err);
+  }
+ 
+  // ✅ Fallback: use client card name
+  if (window.currentClientName) {
+    document.getElementById("metaClientName").value = window.currentClientName;
+  }
+}</script>
+  </body>
+</html>

@@ -1,0 +1,8 @@
+venv/
+uploaded_data/
+logs/
+__pycache__/
+*.pyc
+.env
+*.log
+excel/
